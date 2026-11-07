@@ -9,6 +9,7 @@ Die Oberfläche wird nicht nachgebaut und nicht umgestaltet. Sie kommt fertig au
 Größere Änderungen nur nach Entwurf als Bild und OK des Besitzers (`REGELN.md`, „Oberflächen“).
 
 Die Bilder 01 bis 17 stammen aus einer früheren Fassung: Dort fehlen in der Leiste noch Kalender, E-Mail und Inventar, und unten links steht eine ältere Fassung. Das ist kein Fehler. Es gilt immer `FASSUNG` in `zentrale\hub.py`.
+Seit Fassung 2026-11-11 ist die Schrift in Grau, Blau, Grün, Orange und Rot kräftiger (besser lesbar, wie Apple „Kontrast erhöhen“). Die Symbole bleiben hell. Auf den älteren Bildern sind diese Schriftfarben noch blasser, der Aufbau ist gleich.
 
 | Bild | Seite | Worauf achten |
 |---|---|---|

@@ -463,6 +463,8 @@ Zeile „Pinwand“, verschiebt und gestaltet die Karten selbst. Du pinnst an, w
 An der Oberfläche ändern: nur `index.src.html`, danach `py zentrale\bauen.py`. Bausteine wiederverwenden
 (`row`, `grp`, `gh`, `sq`, `openSheet`, `bestaetigen`, `eingeben`), jeden Text aus Daten mit `esc()` maskieren, nie
 `alert`, `confirm` oder `prompt`. Größere Änderungen erst als Entwurf (Bild) zeigen.
+Farben nur über die Tokens in `:root`: `--blue`, `--green`, `--orange`, `--red` und `--ink2` sind kräftig genug für Schrift,
+Knöpfe und Flächen mit weißer Schrift nehmen `--kblue`, `--kgreen`, `--kred`.
 
 ## Mac und Linux (kurz)
 

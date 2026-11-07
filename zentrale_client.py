@@ -463,7 +463,7 @@ def groesse(b):
         b /= 1024
 
 
-FASSUNG = "2026-11-10"   # gleich wie hub.FASSUNG; weicht die laufende Zentrale ab, kommt eine Warnung
+FASSUNG = "2026-11-11"   # gleich wie hub.FASSUNG; weicht die laufende Zentrale ab, kommt eine Warnung
 
 
 def pruefen(z):
