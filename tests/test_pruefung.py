@@ -407,6 +407,37 @@ class F_Finanzen(unittest.TestCase):
         if p.exists():
             p.unlink()
 
+    def test_finanzdateien_behalten_alle_zeichen(self):
+        F = self.F
+        # Eine echte Altdatei, auch die mehrdeutige Bytefolge in „Ã©“ muss erhalten bleiben.
+        alt = "Café… / Ã©"
+        roh = json.dumps({"notiz": alt}, ensure_ascii=False).encode("cp1252")
+        F.DATEI.parent.mkdir(parents=True, exist_ok=True)
+        F.DATEI.write_bytes(roh)
+        import locale
+        with mock.patch.object(locale, "getpreferredencoding", return_value="cp1252"):
+            self.assertEqual(F._lesen()["notiz"], alt)
+            F.DATEI.write_bytes('{"notiz":"Ã©"}'.encode("cp1252"))
+            self.assertEqual(F._lesen()["notiz"], "Ã©")
+        F.DATEI.write_bytes(roh)
+        with mock.patch.dict(os.environ, {"FINANZ_ALTKODIERUNG": "cp1252"}):
+            self.assertEqual(F._lesen()["notiz"], alt)
+            self.assertEqual(F.DATEI.read_bytes(), roh)
+            with mock.patch.object(F, "_export_spaeter"):
+                F.buchung_neu(self.B, {"betrag": "-1", "text": "Café ✓", "datum": "2026-01-01"})
+            F._exportieren()
+            self.assertEqual(F._lesen()["buchungen"][0]["text"], "Café ✓")
+        gespeichert = json.loads(F.DATEI.read_bytes().decode("utf-8"))
+        self.assertEqual(gespeichert["notiz"], alt)
+        self.assertEqual(gespeichert["buchungen"][0]["text"], "Café ✓")
+        uebersicht = F.ORDNER / "Privat" / "Übersicht.md"
+        self.assertIn("Änderungen", uebersicht.read_bytes().decode("utf-8"))
+        F.DATEI.write_bytes(b'{"notiz":"\x81"}')
+        with mock.patch.dict(os.environ, {"FINANZ_ALTKODIERUNG": "cp1252"}):
+            with self.assertRaisesRegex(ValueError, "nicht lesen"):
+                F.buchung_neu(self.B, {"betrag": "-1", "text": "Test"})
+        self.assertEqual(F.DATEI.read_bytes(), b'{"notiz":"\x81"}')
+
     def test_f01_gleicher_betrag_ist_nicht_gleicher_einkauf(self):
         F = self.F
         F.buchung_neu(self.B, {"betrag": "-20", "text": "Essen", "gegenpartei": "Café Beispiel", "datum": "2026-10-20", "konto": "Bargeld"})

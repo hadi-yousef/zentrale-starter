@@ -37,3 +37,7 @@ Für Agenten. Das ist schon einmal passiert. Lies es in Phase 0, damit es bei di
 Neuer Stolperstein? Nicht hier eintragen (Änderungen in diesem Ordner blockieren das nächste Update), sondern als Notiz
 `Anleitungen/Stolpersteine.md` (`notiz-ergaenzen`), und dem Besitzer sagen, damit er es an den weitergibt, der das Repo
 pflegt. So hat der nächste Rechner das Problem nicht mehr.
+
+### Ältere Finanzdatei auf einem anderen System lesen
+
+Neue Finanzdateien werden in UTF-8 gespeichert. In der JSON-Datei stehen Sonderzeichen als JSON-Escapes. Ältere Dateien liest die Zentrale mit der bisherigen Prozesskodierung. Ist die ursprüngliche Kodierung bekannt, lässt sie sich mit der Umgebungsvariable `FINANZ_ALTKODIERUNG` ausdrücklich wählen, etwa `cp1252` für Windows-1252. Am Ziel zuerst die Buchungstexte in einer Kopie der Daten prüfen. Beim Lesen bleibt die Datei unverändert. Beim nächsten Speichern wird sie in das neue Format geschrieben.

@@ -32,6 +32,7 @@ import csv
 import hashlib
 import io
 import json
+import locale
 import os
 import re
 import secrets
@@ -117,10 +118,23 @@ _EIN_MUSTER = _muster(EINNAHME_WORTE)
 
 def _lesen():
     try:
-        d = json.loads(DATEI.read_text())
+        roh = DATEI.read_bytes()
+        altkodierung = os.environ.get("FINANZ_ALTKODIERUNG")
+        if roh.isascii():
+            d = json.loads(roh)
+        else:
+            kodierung = altkodierung or locale.getpreferredencoding(False)
+            try:
+                text = roh.decode(kodierung)
+            except UnicodeDecodeError:
+                if altkodierung or os.name != "nt":
+                    raise
+                # Im UTF-8-Modus kann die frühere Windows-Codepage noch gültig sein.
+                text = roh.decode("mbcs")
+            d = json.loads(text)
     except FileNotFoundError:
         d = {}
-    except (OSError, ValueError):
+    except (OSError, ValueError, LookupError):
         raise ValueError("Die Finanzen lassen sich gerade nicht lesen. Es wird nichts überschrieben.")
     for k, v in (("buchungen", []), ("vertraege", []), ("ziele", []), ("konten", []), ("regeln", {}), ("tipps", []),
                  ("regel_erledigt", {}), ("abo_ignoriert", []), ("eingang", []), ("rechnungen", [])):
@@ -128,11 +142,16 @@ def _lesen():
     return d
 
 
-def _schreiben(d):
+def _json_speichern(d):
+    # JSON-Escapes machen neue UTF-8-Dateien auch mit der alten Windows-Codepage eindeutig lesbar.
     DATEI.parent.mkdir(parents=True, exist_ok=True)
     tmp = DATEI.with_name(DATEI.name + ".tmp")
-    tmp.write_text(json.dumps(d, ensure_ascii=False))
+    tmp.write_text(json.dumps(d, ensure_ascii=True), encoding="utf-8")
     tmp.replace(DATEI)
+
+
+def _schreiben(d):
+    _json_speichern(d)
     _export_spaeter()
 
 
@@ -1612,9 +1631,7 @@ def _exportieren():
                     e["ablage"] = ablegen(e["bereich"], "beleg" if e["art"] == "bild" else "auszug", e["name"], roh, date.fromtimestamp(e["zeit"]).isoformat())
                     neu = neu or bool(e["ablage"])
             if neu:
-                tmp = DATEI.with_name(DATEI.name + ".tmp")
-                tmp.write_text(json.dumps(d, ensure_ascii=False))
-                tmp.replace(DATEI)
+                _json_speichern(d)
         for bereich in BEREICHE:
             B = sorted(_sichtbar(d["buchungen"], bereich), key=lambda b: (b["datum"], b["nr"]))
             K = [k for k in d["konten"] if k["bereich"] == bereich and not k.get("entfernt")]
@@ -1645,7 +1662,7 @@ def _exportieren():
             if Z:
                 t += ["## Sparziele", ""] + [f"- {z['name']}: {eur(z['stand_cent'])} von {eur(z['ziel_cent'])}" for z in Z] + [""]
             t += ["## Ordner", "", "- Kontoauszüge, Belege, Rechnungen: je Jahr ein Unterordner", "- Haushaltsbuch.csv: alle Buchungen (Excel, Numbers)", ""]
-            (ziel / ".Übersicht.md.tmp").write_text("\n".join(t))
+            (ziel / ".Übersicht.md.tmp").write_text("\n".join(t), encoding="utf-8")
             (ziel / ".Übersicht.md.tmp").replace(ziel / "Übersicht.md")
     except Exception:
         pass
