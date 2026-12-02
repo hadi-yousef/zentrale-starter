@@ -36,8 +36,8 @@ LOKAL = ORDNER / "REGELN.lokal.md"          # eigene Regeln, nicht in Git
 ZIELE_DATEI = ORDNER / "REGELN.ziele.txt"   # zusätzliche Anleitungen (--ziel), nicht in Git
 
 
-def ziele():
-    raus = [Path.home() / ".claude" / "CLAUDE.md", Path.home() / ".codex" / "AGENTS.md"]
+def ziele(dazu=()):
+    raus = [Path.home() / ".claude" / "CLAUDE.md", Path.home() / ".codex" / "AGENTS.md", *dazu]
     if os.environ.get("CLAUDE_CONFIG_DIR"):
         raus.append(Path(os.environ["CLAUDE_CONFIG_DIR"]) / "CLAUDE.md")
     if os.environ.get("CODEX_HOME"):
@@ -55,11 +55,13 @@ def ziele():
     return eindeutig
 
 
-def ziel_merken(pfad):
-    """--ziel: zusätzliche Anleitung (eine Datei, kein Ordner) für alle weiteren Läufe merken."""
+def ziel_merken(pfad, merken=True):
+    """--ziel: zusätzliche Anleitung (eine Datei, kein Ordner) für alle weiteren Läufe merken (merken=False: nur prüfen)."""
     p = Path(pfad).expanduser().resolve()
     if p.is_dir():
         sys.exit(f"--ziel braucht eine Datei, kein Ordner: {p}\\AGENTS.md oder {p}\\CLAUDE.md")
+    if not merken:
+        return p
     # Umgebungsvariablen zählen hier nicht: Sie gelten nur für diesen Aufruf, ein anderer Agent hat sie vielleicht nicht
     fest = [Path.home() / ".claude" / "CLAUDE.md", Path.home() / ".codex" / "AGENTS.md"]
     try:
@@ -70,6 +72,7 @@ def ziel_merken(pfad):
         with ZIELE_DATEI.open("a", encoding="utf-8") as f:
             f.write(f"{p}\n")
         print(f"gemerkt:  {p}")
+    return p
 
 
 def _git(*a):
@@ -133,14 +136,28 @@ def block():
             f"- Die Zentrale: `{PY} \"{client}\" --agent <claude|codex> <befehl>` (Wünsche, Berichte, Notizen). "
             f"Anleitung: `{ORDNER / 'AGENTS.md'}`.\n"
             f"- Pfade in den Regeln (`docs\\…`, `aufraeumen\\…`, `zentrale_client.py`) liegen in `{ORDNER}`.\n")
+    if _marken(t, ANFANG) or _marken(t, ENDE):   # sonst hielte der nächste Lauf den eigenen Block für kaputt
+        raise MarkenKaputt("REGELN.md oder REGELN.lokal.md enthält eine Regel-Marke als eigene Zeile")
     return f"{ANFANG}\n{kopf}\n{t}\n{ENDE}"
 
 
+class MarkenKaputt(ValueError):
+    pass
+
+
+def _marken(text, marke):
+    """Die Marke als eigene Zeile (auch eingerückt); im Fließtext zitiert zählt sie nicht."""
+    return list(re.finditer(rf"^[ \t]*{re.escape(marke)}[ \t]*$", text, re.M))
+
+
 def neuer_text(alt, b, weg=False):
-    """Text der Anleitung nach dem Eintragen (oder Austragen) des Regel-Blocks."""
-    a, e = alt.find(ANFANG), alt.find(ENDE)
-    if a >= 0 and e > a:
-        vorher, nachher = alt[:a], alt[e + len(ENDE):]
+    """Text der Anleitung nach dem Eintragen (oder Austragen) des Regel-Blocks.
+    Sind die Marken nicht genau ein Paar in richtiger Reihenfolge, wird nichts geraten: MarkenKaputt."""
+    an, en = _marken(alt, ANFANG), _marken(alt, ENDE)
+    if an or en:
+        if len(an) != 1 or len(en) != 1 or en[0].start() < an[0].start():
+            raise MarkenKaputt(f"{len(an)}× Anfangs-, {len(en)}× End-Marke" + (", vertauscht" if len(an) == len(en) == 1 else ""))
+        vorher, nachher = alt[:an[0].start()], alt[en[0].end():]
         if weg:
             return (vorher.rstrip() + "\n" + nachher.lstrip()).strip() + "\n" if (vorher + nachher).strip() else ""
         return vorher + b + nachher
@@ -155,13 +172,21 @@ def veraltet():
         b = block()
     except OSError:
         return []
+    except MarkenKaputt:   # der Lauf meldet, was los ist
+        return ziele()
     raus = []
     for p in ziele():
         try:
             s = p.read_text(encoding="utf-8-sig") if p.exists() else ""
+        except UnicodeDecodeError:
+            raus.append(p)
+            continue
         except OSError:
             continue
-        if neuer_text(s, b) != s:
+        try:
+            if neuer_text(s, b) != s:
+                raus.append(p)
+        except MarkenKaputt:
             raus.append(p)
     return raus
 
@@ -191,17 +216,32 @@ def recherche_agent(pruefen, weg):
 
 def main():
     pruefen, weg = "--pruefen" in sys.argv, "--weg" in sys.argv
+    dazu = []
     for i, x in enumerate(sys.argv):
         if x == "--ziel":
             if i + 1 >= len(sys.argv):
                 sys.exit("--ziel braucht eine Datei.")
-            ziel_merken(sys.argv[i + 1])
+            dazu.append(ziel_merken(sys.argv[i + 1], merken=not pruefen))   # der Prüflauf schreibt nichts, auch keine Ziel-Liste
     if not pruefen and not weg:
         eigene_uebernehmen()
-    b, alt_gefunden = block(), False
-    for p in ziele():
-        s = p.read_text(encoding="utf-8-sig") if p.exists() else ""
-        n = neuer_text(s, b, weg)
+    try:
+        b = block()
+    except MarkenKaputt as f:
+        print(f"kaputt:   {f}. Nichts verteilt: die Marke dort nicht als eigene Zeile schreiben (z. B. in `…` setzen).")
+        sys.exit(1)
+    alt_gefunden, kaputt = False, False
+    for p in ziele(dazu):
+        try:
+            s = p.read_text(encoding="utf-8-sig") if p.exists() else ""
+            n = neuer_text(s, b, weg)
+        except UnicodeDecodeError:
+            print(f"kaputt:   {p} (keine UTF-8-Datei). Bleibt, wie sie ist: als UTF-8 speichern.")
+            kaputt = True
+            continue
+        except MarkenKaputt as f:   # raten hieße: eigenen Text löschen oder je Lauf einen Block anhängen
+            print(f"kaputt:   {p} ({f}). Bleibt, wie sie ist: die Marken {ANFANG} und {ENDE} von Hand richten.")
+            kaputt = True
+            continue
         if n == s:
             print(f"aktuell:  {p}" if not weg else f"nichts:   {p}")
             continue
@@ -209,7 +249,7 @@ def main():
         if pruefen:
             print(f"veraltet: {p}")
             continue
-        if p.exists() and ANFANG not in s:   # erste Änderung: Stand davor daneben legen
+        if p.exists() and not _marken(s, ANFANG):   # erste Änderung: Stand davor daneben legen
             kopie = p.with_name(f"{p.name}.vor-zentrale-{time.strftime('%Y%m%d-%H%M%S')}")
             if not kopie.exists():
                 shutil.copy2(p, kopie)
@@ -219,9 +259,9 @@ def main():
         print(("ausgetragen: " if weg else "neu:      ") + str(p))
     if recherche_agent(pruefen, weg):
         alt_gefunden = True
-    if not pruefen and alt_gefunden:
+    if not pruefen and alt_gefunden and not kaputt:
         print("Fertig. Neue Threads in T3 Code lesen die Regeln; laufende Threads kennen sie erst nach einem Neustart.")
-    sys.exit(1 if pruefen and alt_gefunden else 0)
+    sys.exit(1 if kaputt or (pruefen and alt_gefunden) else 0)
 
 
 if __name__ == "__main__":
