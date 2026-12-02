@@ -47,9 +47,18 @@ def fassung():
     return m.group(1) if m else "?"
 
 
+class _KeineUmleitung(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_schluessel_oeffner = urllib.request.build_opener(urllib.request.ProxyHandler({}), _KeineUmleitung())
+
+
 def holen(url, schluessel=None, zeit=1.5):
     r = urllib.request.Request(url, headers={"Authorization": "Bearer " + schluessel} if schluessel else {})
-    with urllib.request.urlopen(r, timeout=zeit) as a:
+    oeffnen = _schluessel_oeffner.open if schluessel else urllib.request.urlopen
+    with oeffnen(r, timeout=zeit) as a:
         return a.status, a.read(200_000).decode("utf-8", "replace")
 
 

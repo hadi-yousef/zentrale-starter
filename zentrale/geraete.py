@@ -22,7 +22,7 @@ import hub
 DATEI = hub.STATE_DIR / "geraete.json"
 PRAEFIX = "geraet-"
 OFFLINE_S = 180
-MELDER_FASSUNG = 1          # gleich wie FASSUNG in melder/melder.py; ältere Melder bekommen einen Hinweis
+MELDER_FASSUNG = 2          # gleich wie FASSUNG in melder/melder.py; ältere Melder bekommen einen Hinweis
 ARTEN = ("windows", "mac", "linux")
 _lock = threading.Lock()
 _d = hub._json_laden(DATEI, {})

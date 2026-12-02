@@ -161,6 +161,14 @@ def schluessel_finden(schluessel=None, agent=None):
     raise Fehler("Mehrere Schlüssel da. Bitte --agent <name> angeben oder ZENTRALE_AGENT setzen.")
 
 
+class _KeineUmleitung(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_schluessel_oeffner = urllib.request.build_opener(urllib.request.ProxyHandler({}), _KeineUmleitung())
+
+
 class Zentrale:
     def __init__(self, url=None, schluessel=None, agent=None):
         self.url = (url or os.environ.get("ZENTRALE_URL") or "http://127.0.0.1:8090").rstrip("/")
@@ -171,13 +179,14 @@ class Zentrale:
                                      data=json.dumps(daten).encode() if daten is not None else None,
                                      headers={"Authorization": "Bearer " + self.schluessel, "Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with _schluessel_oeffner.open(req, timeout=timeout) as r:
                 return json.loads(r.read() or b"{}")
         except urllib.error.HTTPError as e:
-            try:
-                msg = json.loads(e.read()).get("fehler")
-            except ValueError:
-                msg = None
+            with e:
+                try:
+                    msg = json.loads(e.read()).get("fehler")
+                except ValueError:
+                    msg = None
             raise Fehler(msg or f"HTTP {e.code}")
         except urllib.error.URLError as e:
             raise Fehler(f"Zentrale nicht erreichbar ({self.url}). Läuft `{PY} start.py`? ({e.reason})")
@@ -214,7 +223,7 @@ class Zentrale:
     def finanz_eingang_holen(self, nr, ziel):
         import shutil
         req = urllib.request.Request(f"{self.url}/api/finanzen/eingang/{nr}/datei", headers={"Authorization": "Bearer " + self.schluessel})
-        with urllib.request.urlopen(req, timeout=120) as r, open(ziel, "wb") as f:
+        with _schluessel_oeffner.open(req, timeout=120) as r, open(ziel, "wb") as f:
             shutil.copyfileobj(r, f, 1024 * 1024)
         return ziel
 
@@ -463,7 +472,7 @@ def groesse(b):
         b /= 1024
 
 
-FASSUNG = "2026-11-11"   # gleich wie hub.FASSUNG; weicht die laufende Zentrale ab, kommt eine Warnung
+FASSUNG = "2026-12-02"   # gleich wie hub.FASSUNG; weicht die laufende Zentrale ab, kommt eine Warnung
 
 
 def pruefen(z):

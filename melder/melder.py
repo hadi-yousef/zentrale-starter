@@ -30,7 +30,7 @@ import sys
 import time
 import urllib.request
 
-FASSUNG = 1   # gleich wie MELDER_FASSUNG in zentrale/geraete.py
+FASSUNG = 2   # gleich wie MELDER_FASSUNG in zentrale/geraete.py
 WIN, MAC = os.name == "nt", sys.platform == "darwin"
 ART = "windows" if WIN else "mac" if MAC else "linux"
 ORDNER = os.path.join(os.path.expanduser("~"), ".config", "zentrale-melder")
@@ -322,10 +322,18 @@ def einstellungen():
         sys.exit("Noch nicht eingerichtet: python3 melder.py einrichten --zentrale http://<adresse>:8090 --name <Name> --schluessel-datei <datei>")
 
 
+class _KeineUmleitung(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_schluessel_oeffner = urllib.request.build_opener(urllib.request.ProxyHandler({}), _KeineUmleitung())
+
+
 def schicken(e, m):
     r = urllib.request.Request(e["zentrale"].rstrip("/") + "/api/geraete/melden", data=json.dumps(m).encode("utf-8"), method="POST",
                                headers={"Authorization": "Bearer " + e["schluessel"], "Content-Type": "application/json"})
-    with urllib.request.urlopen(r, timeout=20) as a:
+    with _schluessel_oeffner.open(r, timeout=20) as a:
         return json.loads(a.read().decode("utf-8"))
 
 
