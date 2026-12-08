@@ -472,7 +472,7 @@ def groesse(b):
         b /= 1024
 
 
-FASSUNG = "2026-12-02"   # gleich wie hub.FASSUNG; weicht die laufende Zentrale ab, kommt eine Warnung
+FASSUNG = "2026-12-08"   # gleich wie hub.FASSUNG; weicht die laufende Zentrale ab, kommt eine Warnung
 
 
 def pruefen(z):
@@ -491,7 +491,7 @@ def pruefen(z):
                  f"jedem Projekt: `{PY} \"{hier / 'regeln_verteilen.py'}\"` aufrufen, danach einen neuen Thread starten.")
     try:
         d = z.get("/api/ich", timeout=3)
-    except Fehler:
+    except (Fehler, OSError):   # auch Zeitüberschreitung: sonst endete jeder Befehl mit Exit 1, wenn die Zentrale langsam ist
         d = {"fassung": FASSUNG}   # Zentrale nicht erreichbar: dazu meldet sich der eigentliche Befehl selbst
     if d.get("fassung") != FASSUNG:
         w.append(f"Die laufende Zentrale hat Fassung {d.get('fassung') or 'alt (ohne Fassung)'}, dieser Ordner {FASSUNG}. "

@@ -374,6 +374,9 @@ def starten(bind="127.0.0.1", port=8090, lan=False):
         print(f"Grundgerüst der Notizen nicht angelegt: {e}", flush=True)
     threading.Thread(target=mails.waechter, daemon=True).start()
     ThreadingHTTPServer.daemon_threads = True
+    # Viele Agenten gleichzeitig: Die Vorgabe von Python (5 wartende Verbindungen) war zu klein, unter Windows kam dann
+    # WinError 10061 (gemessen bei einem Kollegen mit rund 10 Agenten, 03.12.2026).
+    ThreadingHTTPServer.request_queue_size = 64
     # Unter Windows erlaubt SO_REUSEADDR, dass zwei Programme denselben Port belegen. Das wollen wir nicht.
     ThreadingHTTPServer.allow_reuse_address = os.name != "nt"
     srv = ThreadingHTTPServer((bind, port), Handler)
