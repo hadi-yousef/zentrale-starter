@@ -152,6 +152,7 @@ def frage_dazu(von, bid, b):
         x["fragen"] += neue
         x.pop("erledigt", None)
         x.pop("erledigt_von", None)
+        x.pop("erledigt_grund", None)
         x["gelesen"] = False
         if von == x["von"]:
             _abgeholt_alle(x, jetzt)   # wer nachfragt, hat die Antwort davor gelesen
@@ -208,6 +209,8 @@ def erledigt(von, bid, b):
         x = _finden(d, bid)
         if von not in (B, x["von"]):
             raise PermissionError("Schließen dürfen nur der Besitzer und der Agent, der den Bericht angelegt hat.")
+        if x.get("erledigt"):
+            return x
         notiz = _text(b.get("notiz"), 300) or "Im Chat beantwortet"
         A = [_text(a, 2000) for a in (b.get("antworten") or [])]
         jetzt, n = int(time.time()), 0
@@ -218,6 +221,7 @@ def erledigt(von, bid, b):
         x["gelesen"] = True
         x["erledigt"] = jetzt
         x["erledigt_von"] = von
+        x["erledigt_grund"] = notiz
         if von == x["von"]:
             _abgeholt_alle(x, jetzt)
         _schreiben(d)

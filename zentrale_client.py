@@ -742,10 +742,16 @@ def ausfuehren(z, a):
             offen = sum(1 for f in b["fragen"] if not f.get("antwort"))
             neu = sum(1 for m in b["verlauf"] if m["von"] == "besitzer" and not m.get("abgeholt"))
             zusatz = ", ".join(t for t in (f"{offen} {'Frage' if offen == 1 else 'Fragen'} offen" if offen else "", f"{neu} {'neue Antwort' if neu == 1 else 'neue Antworten'}" if neu else "") if t)
+            if b.get("erledigt"):
+                zusatz = ", ".join(filter(None, ("geschlossen", zusatz)))
             print(f"Bericht Nr. {b['nr']}  {b['titel']}  ({b['von']}, {zeit(b['zeit'])}){'  · ' + zusatz if zusatz else ''}")
     elif a.befehl == "bericht":
         b = z.get(f"/api/berichte/{q(a.nr)}" + ("?abholen=1" if a.abgeholt else ""))
         print(f"Bericht Nr. {b['nr']}: {b['titel']}  ({b['von']}, {zeit(b['zeit'])})")
+        if b.get("erledigt"):
+            von = f" von {b['erledigt_von']}" if b.get("erledigt_von") else ""
+            grund = f": {b['erledigt_grund']}" if b.get("erledigt_grund") else ""
+            print(f"Geschlossen am {zeit(b['erledigt'])}{von}{grund}")
         bezug = ([f"Projekt: {b['projekt']}"] if b.get("projekt") else []) + ([f"Wunsch Nr. {b['wunsch']}"] if b.get("wunsch") else [])
         if bezug:
             print(" · ".join(bezug))

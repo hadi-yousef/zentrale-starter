@@ -778,6 +778,15 @@ class ClientTexte(unittest.TestCase):
         self.z.get.return_value = {"nr": 5, "titel": "T", "von": "claude", "zeit": 0, "kurz": "Kurz", "text": "| Ort | Neu |\n|---|---|", "fragen": [], "verlauf": [], "projekt": "", "wunsch": ""}
         self.assertIn("| Ort | Neu |", self.befehl(befehl="bericht", nr="5", abgeholt=False))
 
+    def test_geschlossener_bericht_zeigt_abschluss(self):
+        b = {"nr": 5, "titel": "Ablage", "von": "claude", "zeit": 1, "kurz": "", "fragen": [], "verlauf": [],
+             "erledigt": 2, "erledigt_von": "besitzer", "erledigt_grund": "Im Gespräch geklärt"}
+        self.z.get.return_value = b
+        self.assertIn(f"Geschlossen am {self.c.zeit(2)} von besitzer: Im Gespräch geklärt",
+                      self.befehl(befehl="bericht", nr="5", abgeholt=False))
+        self.z.get.return_value = {"berichte": [b]}
+        self.assertIn("geschlossen", self.befehl(befehl="berichte", offen=None, anzahl=20))
+
     def test_liegengebliebene_fragen(self):
         alt, neu = time.time() - 30 * 3600, time.time() - 3600
         self.z.get.return_value = {"berichte": [
@@ -1515,6 +1524,16 @@ class BerichtFrage(unittest.TestCase):
         x = berichte.neu("claude", {"titel": "Aufräumen", "fragen": [{"text": "Welche Ordner?", "vorschlaege": ["Alle", "Keine"]}]})
         self.id = x["id"]
         berichte.nachricht(self.B, self.id, {"text": "zeig mir welche", "frage": x["fragen"][0]["id"]})
+
+    def test_abschluss_bleibt_auch_nach_beantworteten_fragen_erhalten(self):
+        x = self.b.erledigt("claude", self.id, {"notiz": "Im Gespräch geklärt"})
+        self.assertEqual(x.get("erledigt_grund"), "Im Gespräch geklärt")
+        self.assertEqual(x["erledigt_von"], "claude")
+        self.assertEqual(self.b.erledigt(self.B, self.id, {"notiz": "Erneut"}), x)
+        self.assertEqual(self.b.lesen("claude", self.id), x)
+        offen = self.b.frage_dazu("claude", self.id, {"fragen": ["Weiter?"]})
+        self.assertNotIn("erledigt_grund", offen)
+        self.assertEqual(self.b.erledigt(self.B, self.id, {})["erledigt_grund"], "Im Chat beantwortet")
 
     def test_angehaengte_frage_macht_den_bericht_wieder_offen(self):
         self.b.erledigt("claude", self.id, {})
