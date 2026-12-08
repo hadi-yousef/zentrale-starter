@@ -1605,6 +1605,21 @@ class BerichtFrage(unittest.TestCase):
         self.assertEqual(len(self.b.lesen("claude", self.id)["fragen"]), 1, "nichts gespeichert")
         self.assertEqual(len(self.b.frage_dazu(self.B, self.id, {"fragen": [{"text": "Selbst?"}]})["fragen"]), 2)
 
+    def test_frage_und_vorschlag_zu_lang(self):
+        for anlegen in (lambda b: self.b.neu("claude", b), lambda b: self.b.frage_dazu("claude", self.id, b)):
+            for f, laenge, grenze in (({"text": "X" * 1001}, 1001, 1000),
+                                     ({"text": "Weiter?", "vorschlaege": ["X" * 121]}, 121, 120)):
+                with self.subTest(laenge=laenge):
+                    vorher = self.b.DATEI.read_bytes()
+                    with self.assertRaisesRegex(ValueError, rf"{laenge}.*{grenze}.*aufteilen"):
+                        anlegen({"titel": "Ablage", "fragen": [f]})
+                    self.assertEqual(self.b.DATEI.read_bytes(), vorher)
+
+    def test_frage_und_vorschlag_an_der_grenze(self):
+        frage, vorschlag = "X" * 999 + "?", "Y" * 120
+        x = self.b.frage_dazu("claude", self.id, {"fragen": [{"text": frage, "vorschlaege": [vorschlag]}]})
+        self.assertEqual((x["fragen"][-1]["text"], x["fragen"][-1]["vorschlaege"]), (frage, [vorschlag]))
+
     def test_seite_zeigt_die_frage_nach_der_nachricht_davor(self):
         for datei in ("index.src.html", "index.html"):
             self.assertIn("E.push([Math.max(seit, f.zeit || 0), f.zeit ? 1e6 + k : 2 * k + 1,", (HIER / "zentrale" / datei).read_text(encoding="utf-8"), datei)

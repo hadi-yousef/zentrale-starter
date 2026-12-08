@@ -41,11 +41,13 @@ def _schreiben(d):
     hub.json_schreiben(DATEI, d)
 
 
-def _text(v, n, pflicht=False):
-    t = str(v or "").replace("\r\n", "\n").strip()[:n]
+def _text(v, n, pflicht=False, *, feld=None):
+    t = str(v or "").replace("\r\n", "\n").strip()
+    if feld and len(t) > n:
+        raise ValueError(f"{feld} hat {len(t)} Zeichen, erlaubt sind höchstens {n}. Bitte die Frage aufteilen.")
     if pflicht and not t:
         raise ValueError("Text fehlt")
-    return t
+    return t[:n]
 
 
 def _finden(d, bid):
@@ -126,12 +128,14 @@ def projekt_aendern(von, bid, b):
 def _fragen(roh, vorhanden=()):
     """Fragen mit Vorschlägen prüfen und aufteilen; die Kennungen sind neu, auch gegenüber den schon vorhandenen Fragen."""
     fragen = []
-    for f in (roh or [])[:80]:
+    for i, f in enumerate(roh or []):
         f = f if isinstance(f, dict) else {"text": f}
-        t = _text(f.get("text"), 1000)
-        vor = [_text(v, 120) for v in (f.get("vorschlaege") or [])[:6] if _text(v, 120)]
+        t = _text(f.get("text"), 1000, feld="Die Frage")
+        vor = [_text(v, 120, feld="Der Vorschlag") for v in (f.get("vorschlaege") or [])]
+        if i >= 80:
+            continue
         for teil in (_aufteilen(t) if t else []):
-            fragen.append({"id": hub.neue_id(vorhanden, fragen), "text": teil, "antwort": None, "vorschlaege": vor})
+            fragen.append({"id": hub.neue_id(vorhanden, fragen), "text": teil, "antwort": None, "vorschlaege": [v for v in vor[:6] if v]})
     return fragen
 
 
