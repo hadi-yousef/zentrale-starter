@@ -38,6 +38,7 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER))
 import protokoll as P  # noqa: E402
+from putz_schutz import konfigurationspfade  # noqa: E402
 
 WIN = os.name == "nt"
 MAC = sys.platform == "darwin"
@@ -284,21 +285,40 @@ def bau_rest(ordner):
     return False
 
 
-def suchen(orte, tage, prozesse):
+def suchen(orte, tage, prozesse, meldungen=None):
     grenze = time.time() - tage * 86400
     F, gesehen = [], set()
+    meldungen = [] if meldungen is None else meldungen
+    projekte, ersatzprojekte, schutz, mcp = set(), set(), {}, {}
+
+    def mcp_lesen(datei):
+        for ziel in konfigurationspfade(datei, orte.heim, meldungen):
+            mcp.setdefault(ziel, f"MCP {datei.name}")
+
+    mcp_lesen(orte.heim / ".claude.json")
+    mcp_lesen(orte.heim / ".codex" / "config.toml")
 
     def fund(p, grund, wie):
         if p in gesehen or not in_grenze(p, wurzel):
             return
         gesehen.add(p)
-        F.append({"pfad": p, "grund": grund, "wie": wie, "bytes": messen(p), "wurzel": wurzel})
+        F.append({"pfad": p, "grund": grund, "wie": wie, "wurzel": wurzel})
 
     for wurzel in orte.wurzeln():
         for ordner, dirs, files in os.walk(wurzel, onerror=lambda e: None):
             p = Path(ordner)
             tiefe = len(p.relative_to(wurzel).parts)
             namen = set(files)
+            if tiefe == 1:
+                ersatzprojekte.add(p)
+            if ".putz-schutz" in {os.path.normcase(n) for n in namen}:
+                schutz[p] = ".putz-schutz"
+            if ".mcp.json" in namen:
+                mcp_lesen(p / ".mcp.json")
+            if (".git" in dirs or namen.intersection((".git", ".mcp.json", "package.json", "pyproject.toml", "setup.py",
+                                                       "Cargo.toml", "go.mod", "uv.lock")) or
+                    any(n.startswith("requirements") and n.endswith(".txt") for n in namen)):
+                projekte.add(p)
             projekt_alt = None
 
             def alt():
@@ -339,7 +359,19 @@ def suchen(orte, tage, prozesse):
                 elif d.lower() in NICHT_REIN or d.lower().startswith("onedrive") or tiefe >= TIEFE or \
                         (d == "daten" and da(p / "start.py")):
                     dirs.remove(d)   # Repos-Innereien, Daten der Zentrale, OneDrive und zu Tiefes nicht durchsuchen
-    return F
+    # Eine Projektdatei kann auf ein anderes Projekt zeigen, das schon durchsucht wurde.
+    for ziel, grund in mcp.items():
+        eltern = (ziel, *ziel.parents)
+        betroffen = [p for p in eltern if p in projekte] or [p for p in eltern if p in ersatzprojekte]
+        for p in betroffen:
+            schutz.setdefault(p, grund)
+
+    ergebnis = [{"pfad": p, "grund": f"Geschützt ({grund})", "bytes": 0, "skip": True} for p, grund in sorted(schutz.items())]
+    for f in F:
+        if not any(p in schutz for p in (f["pfad"], *f["pfad"].parents)):
+            f["bytes"] = messen(f["pfad"])
+            ergebnis.append(f)
+    return ergebnis
 
 
 def zwischenspeicher(orte, prozesse):
@@ -500,11 +532,12 @@ def main():
     print(time.strftime("%Y-%m-%d %H:%M"), "Putzrunde", "(entfernt)" if los else "(Probe, ändert nichts)", "in", orte.heim)
 
     prozesse = laufende()
-    F = suchen(orte, a.tage, prozesse) + zwischenspeicher(orte, prozesse) + temp_alt(orte, a.tage)
+    meld = []
+    F = suchen(orte, a.tage, prozesse, meld) + zwischenspeicher(orte, prozesse) + temp_alt(orte, a.tage)
     weg = sorted([f for f in F if not f.get("skip")], key=lambda f: -f["bytes"])
     bleibt = [f for f in F if f.get("skip")]
     summe = sum(f["bytes"] for f in weg)
-    meld = nur_melden(orte)
+    meld += nur_melden(orte)
 
     Z = zusammenfassen(weg, orte)
     for f in Z:

@@ -23,6 +23,12 @@ Verknüpfungen (auch ein verknüpfter Ordner wie `Projects` → externe Platte),
 seiner `.venv`), bleibt das Projekt. Läuft uv gerade dauerhaft (z. B. ein Werkzeug über `uv tool run`), wird nur
 Ungenutztes aus seinem Zwischenspeicher entfernt (`uv cache prune`). Administratorrechte braucht es nicht.
 
+Ein Projekt mit der Datei `.putz-schutz` im Projektordner bleibt stehen. Das gilt auch für Projekte, auf die ein
+eingerichtetes MCP-Werkzeug zeigt. Die Putzrunde liest Claudes `~/.claude.json` und die `.mcp.json` der Projekte
+sowie Codex' `~/.codex/config.toml`. Sie berücksichtigt Pfade in `command`, `args`, `cwd` und `env`.
+Die Probe zeigt geschützte Projekte mit Grund. Fehlende oder ungültige Konfigurationsdateien erscheinen in der Ausgabe
+und bei der täglichen Putzrunde ohne Konsole in `putzen.log`.
+
 ## 1. Probe (ändert nichts)
 
 ```powershell

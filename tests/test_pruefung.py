@@ -204,6 +204,95 @@ class D04_D05_Putzen(unittest.TestCase):
     def setUp(self):
         self.P = importlib.import_module("putzen")
 
+    def schutzprojekt(self, name):
+        heim = neuer_ordner(name)
+        projekt = heim / "Projects" / "Werkzeug"
+        (projekt / "node_modules").mkdir(parents=True)
+        (projekt / "paket" / "__pycache__").mkdir(parents=True)
+        for datei in ("package.json", "package-lock.json", "start.js"):
+            (projekt / datei).write_text("{}", encoding="utf-8")
+        return heim, projekt
+
+    def putz_probe(self, heim, projekt):
+        alt_machen(projekt)
+        with mock.patch.object(sys, "argv", ["putzen.py", "--probe", "--wurzel", str(heim)]), \
+                mock.patch.object(self.P, "laufende", return_value=[]), \
+                mock.patch.object(self.P.shutil, "disk_usage", return_value=mock.Mock(total=10**12, free=10**12)), \
+                contextlib.redirect_stdout(io.StringIO()) as aus:
+            self.P.main()
+        return aus.getvalue()
+
+    def test_putzschutz_marker(self):
+        heim, projekt = self.schutzprojekt("schutz-marker")
+        (projekt / ".putz-schutz").touch()
+        aus = self.putz_probe(heim, projekt)
+        self.assertIn(f"Geschützt (.putz-schutz): {projekt}", aus)
+        self.assertNotIn("node_modules:", aus)
+        self.assertNotIn("Python-Zwischenstand:", aus)
+
+    def test_putzschutz_claude_dateien(self):
+        for quelle in ("global", "projekt", "mcp"):
+            with self.subTest(quelle=quelle):
+                heim, projekt = self.schutzprojekt(f"schutz-claude-{quelle}")
+                anderes = projekt.parent / "Beispiel"
+                anderes.mkdir()
+                ziel = str(projekt / "start.js")
+                if WIN:
+                    ziel = ziel.swapcase().replace("\\", "/")
+                if quelle == "global":
+                    datei = heim / ".claude.json"
+                    daten = {"mcpServers": {"werkzeug": {"command": "node", "args": [ziel]}}}
+                elif quelle == "projekt":
+                    datei = heim / ".claude.json"
+                    daten = {"projects": {str(projekt): {"mcpServers": {"werkzeug": {"command": "./start.js"}}}}}
+                else:
+                    datei = anderes / ".mcp.json"
+                    daten = {"mcpServers": {"werkzeug": {"command": "node", "env": {"START": ziel}}}}
+                datei.write_text(json.dumps(daten), encoding="utf-8")
+                aus = self.putz_probe(heim, projekt)
+                self.assertIn("Geschützt (MCP", aus)
+                self.assertIn(f"): {projekt}", aus)
+                self.assertNotIn("node_modules:", aus)
+                self.assertNotIn("Python-Zwischenstand:", aus)
+
+    def test_putzschutz_codex(self):
+        import putz_schutz
+
+        for feld in ("command", "args", "cwd", "env", "env-tabelle"):
+            with self.subTest(feld=feld):
+                heim, projekt = self.schutzprojekt(f"schutz-codex-{feld}")
+                ordner = heim / ".codex"
+                ordner.mkdir()
+                ziel = json.dumps(str(projekt / "start.js"), ensure_ascii=False)
+                inhalt = {"command": f"command = {ziel}", "args": f'args = [\n  "--start", # Kommentar\n  {ziel},\n]',
+                          "cwd": f"cwd = {json.dumps(str(projekt))}",
+                          "env": f"env = {{ START = {ziel} }}",
+                          "env-tabelle": f'[mcp_servers."werk.zeug".env]\nSTART = {ziel}'}
+                (ordner / "config.toml").write_text(
+                    '[anders]\nwert = ["Beispiel", "weiter"]\n[mcp_servers."werk.zeug"]\n' + inhalt[feld], encoding="utf-8")
+                for parser in (putz_schutz.tomllib, None):
+                    with mock.patch.object(putz_schutz, "tomllib", parser):
+                        aus = self.putz_probe(heim, projekt)
+                    self.assertIn(f"Geschützt (MCP config.toml): {projekt}", aus)
+                    self.assertNotIn("node_modules:", aus)
+
+    def test_putzschutz_fehlerhafte_oder_fehlende_datei(self):
+        heim, projekt = self.schutzprojekt("schutz-fehler")
+        (heim / ".claude.json").write_text("{kaputt", encoding="utf-8")
+        aus = self.putz_probe(heim, projekt)
+        self.assertIn(".claude.json: ungültig oder nicht lesbar", aus)
+        self.assertIn("config.toml: fehlt", aus)
+        self.assertIn("node_modules:", aus)
+        import putz_schutz
+        ordner = heim / ".codex"
+        ordner.mkdir()
+        (ordner / "config.toml").write_text('[mcp_servers.beispiel]\nargs = ["offen"', encoding="utf-8")
+        for parser in (putz_schutz.tomllib, None):
+            with mock.patch.object(putz_schutz, "tomllib", parser):
+                aus = self.putz_probe(heim, projekt)
+            self.assertIn("config.toml: ungültig oder nicht lesbar", aus)
+            self.assertIn("node_modules:", aus)
+
     def projekt(self, ort):
         (ort / "app" / ".venv").mkdir(parents=True)
         (ort / "app" / ".venv" / "pyvenv.cfg").write_text("home = x\n", encoding="utf-8")
