@@ -188,14 +188,20 @@ def nachricht(von, bid, b):
         x = _finden(d, bid)
         if von not in (B, x["von"]):
             raise PermissionError("Hier schreiben nur der Besitzer und der Agent, der den Bericht angelegt hat.")
-        m = {"id": hub.neue_id(*[y["verlauf"] for y in d["berichte"]]), "von": von, "text": _text(b.get("text"), 8000, True), "zeit": int(time.time()), "frage": None, "abgeholt": None}
+        text = _text(b.get("text"), 8000, True)
         fid = str(b.get("frage") or "")
+        f = None
         if fid and von == B:
             f = next((f for f in x["fragen"] if f["id"] == fid), None)
             if not f:
                 raise ValueError("Diese Frage gibt es nicht.")
-            f["antwort"] = {"text": m["text"], "zeit": m["zeit"]}
-            m["frage"] = fid
+            if (f.get("antwort") or {}).get("text") == text:
+                return x
+        jetzt = int(time.time())
+        m = {"id": hub.neue_id(*[y["verlauf"] for y in d["berichte"]]), "von": von, "text": text,
+             "zeit": jetzt, "frage": fid if f else None, "abgeholt": None}
+        if f:
+            f["antwort"] = {"text": text, "zeit": jetzt}
         x["verlauf"].append(m)
         if von == B:
             x["gelesen"] = True

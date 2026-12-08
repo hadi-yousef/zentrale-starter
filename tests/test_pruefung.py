@@ -1596,6 +1596,21 @@ class BerichtFrage(unittest.TestCase):
         neu = [m for m in self.b.warten("claude", sekunden=1)["neu"] if m["text"] == "Ja"]
         self.assertEqual([m["offen"] for m in neu], [0])
 
+    def test_antwort_doppelklick_bleibt_ein_eintrag(self):
+        x = self.b.frage_dazu("claude", self.id, {"fragen": ["Weiter?"]})
+        fid = x["fragen"][-1]["id"]
+        a = self.b.nachricht(self.B, self.id, {"text": "Ja", "frage": fid})
+        vorher = self.b.DATEI.read_bytes()
+        self.assertEqual(self.b.nachricht(self.B, self.id, {"text": "Ja", "frage": fid}), a)
+        self.assertEqual(self.b.DATEI.read_bytes(), vorher)
+        self.assertEqual([m["nachricht"] for m in self.b.warten("claude", sekunden=1)["neu"]],
+                         [a["verlauf"][-1]["id"]])
+        for text, frage in (("Nein", fid), ("Ja", fid), ("Frei", None), ("Frei", None)):
+            self.b.nachricht(self.B, self.id, {"text": text, "frage": frage})
+        b = self.b.lesen("claude", self.id)
+        self.assertEqual([m["text"] for m in b["verlauf"][-5:]], ["Ja", "Nein", "Ja", "Frei", "Frei"])
+        self.assertEqual(b["fragen"][-1]["antwort"]["text"], "Ja")
+
     def test_nur_besitzer_und_anleger_und_grenzen(self):
         with self.assertRaises(PermissionError):
             self.b.frage_dazu("codex", self.id, {"fragen": [{"text": "Fremd?"}]})
