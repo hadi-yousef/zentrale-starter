@@ -228,6 +228,8 @@ class Handler(BaseHTTPRequestHandler):
             r = self._post(aid, url.path, teile, body)
         except PermissionError as e:
             return self._json(403, {"fehler": str(e)})
+        except berichte.StandGeaendert as e:
+            return self._json(409, {"fehler": str(e)})
         except (ValueError, AttributeError, TypeError, KeyError) as e:
             return self._json(400, {"fehler": str(e)})
         if r is None:

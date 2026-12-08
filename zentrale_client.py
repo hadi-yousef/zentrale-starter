@@ -755,6 +755,8 @@ def ausfuehren(z, a):
         bezug = ([f"Projekt: {b['projekt']}"] if b.get("projekt") else []) + ([f"Wunsch Nr. {b['wunsch']}"] if b.get("wunsch") else [])
         if bezug:
             print(" · ".join(bezug))
+        if b.get("stand"):
+            print(f"Stand: {b['stand']}")
         if b["kurz"]:
             print("\n" + b["kurz"])
         if b.get("text"):   # der ganze Bericht (--text-datei): ohne ihn fehlt Agenten oft die Tabelle, nach der gefragt wird
@@ -788,7 +790,10 @@ def ausfuehren(z, a):
         offen = sum(1 for f in b["fragen"] if not f.get("antwort"))
         print(f"Bericht Nr. {b['nr']} wieder offen, {offen} {'Frage' if offen == 1 else 'Fragen'} offen ({len(b['fragen'])} insgesamt).")
     elif a.befehl == "bericht-erledigt":
-        b = z.post(f"/api/berichte/{q(a.nr)}/erledigt", {"antworten": a.antwort or [], "notiz": a.notiz or ""})
+        daten = {"antworten": a.antwort or [], "notiz": a.notiz or ""}
+        if a.stand is not None:
+            daten["stand"] = a.stand
+        b = z.post(f"/api/berichte/{q(a.nr)}/erledigt", daten)
         print(f"Bericht Nr. {b['nr']} geschlossen.")
     elif a.befehl == "bericht-projekt":
         b = z.post(f"/api/berichte/{q(a.nr)}/projekt", {"projekt": a.projekt})
@@ -1073,6 +1078,7 @@ def main():
     p = P("bericht-antwort", "im Bericht antworten"); p.add_argument("nr"); p.add_argument("text", nargs="?"); p.add_argument("--text", dest="text_schalter"); p.add_argument("--text-datei")
     p = P("bericht-erledigt", "offene Fragen schließen (im Chat beantwortet)"); p.add_argument("nr")
     p.add_argument("--antwort", action="append"); p.add_argument("--notiz")
+    p.add_argument("--stand", help="nur schließen, wenn die Stand-Kennung aus „bericht“ noch passt")
     p = P("berichte-warten", "warten, bis der Besitzer antwortet"); p.add_argument("--sitzung"); p.add_argument("--max", type=int, default=600)
 
     p = P("notizen", "Notizen zeigen"); p.add_argument("--anzahl", type=int, default=50)

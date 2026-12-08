@@ -801,6 +801,17 @@ class ClientTexte(unittest.TestCase):
         self.assertNotIn("Bericht Nr. 4", aus, "die angehängte Frage ist neu")
         self.assertIn("Bericht Nr. 2", self.befehl(befehl="berichte", offen=0.5, anzahl=20))
 
+    def test_bericht_stand_im_client(self):
+        self.z.get.return_value = {"nr": 5, "titel": "Ablage", "von": "claude", "zeit": 1, "kurz": "",
+                                   "fragen": [], "verlauf": [], "stand": "abcdef012345"}
+        self.assertIn("Stand: abcdef012345", self.befehl(befehl="bericht", nr="5", abgeholt=False))
+        with mock.patch.object(self.c, "Zentrale", return_value=self.z), mock.patch.object(self.c, "pruefen"), \
+                mock.patch.object(sys, "argv", ["zentrale_client.py", "bericht-erledigt", "5", "--stand", "abcdef012345"]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.c.main()
+        self.assertEqual(self.z.post.call_args.args,
+                         ("/api/berichte/5/erledigt", {"antworten": [], "notiz": "", "stand": "abcdef012345"}))
+
     def test_text_aus_datei_kommt_unversehrt_an(self):
         d = neuer_ordner("text") / "t.md"
         d.write_text("Text mit `backticks` und $(befehl)\n", encoding="utf-8")
@@ -1530,10 +1541,41 @@ class BerichtFrage(unittest.TestCase):
         self.assertEqual(x.get("erledigt_grund"), "Im Gespräch geklärt")
         self.assertEqual(x["erledigt_von"], "claude")
         self.assertEqual(self.b.erledigt(self.B, self.id, {"notiz": "Erneut"}), x)
-        self.assertEqual(self.b.lesen("claude", self.id), x)
+        gespeichert = self.b.lesen("claude", self.id)
+        self.assertEqual({k: gespeichert[k] for k in x}, x)
         offen = self.b.frage_dazu("claude", self.id, {"fragen": ["Weiter?"]})
         self.assertNotIn("erledigt_grund", offen)
         self.assertEqual(self.b.erledigt(self.B, self.id, {})["erledigt_grund"], "Im Chat beantwortet")
+
+    def test_bericht_stand_verhindert_veralteten_abschluss(self):
+        import app
+        from urllib.parse import urlsplit
+
+        pfad = f"/api/berichte/{self.id}/erledigt"
+        stand = self.b.lesen("claude", self.id).get("stand", "alter-stand")
+        x = self.b.frage_dazu("claude", self.id, {"fragen": ["Weiter?"]})
+        stand_vor_antwort = self.b.lesen("claude", self.id).get("stand", "vor-antwort")
+        self.b.nachricht(self.B, self.id, {"text": "Ja", "frage": x["fragen"][-1]["id"]})
+        for alt in (stand, stand_vor_antwort):
+            with self.subTest(stand=alt):
+                vorher = self.b.DATEI.read_bytes()
+                body = json.dumps({"stand": alt}).encode()
+                handler = mock.Mock(headers={"Content-Length": str(len(body))}, rfile=io.BytesIO(body))
+                handler._vorab.return_value = (urlsplit(pfad), "claude")
+                handler._post.side_effect = lambda *args: app.Handler._post(handler, *args)
+                app.Handler.do_POST(handler)
+                handler._json.assert_called_once_with(409, {
+                    "fehler": "Der Bericht hat sich seit dem Lesen geändert. Erst neu lesen."})
+                self.assertEqual(self.b.DATEI.read_bytes(), vorher)
+
+    def test_bericht_stand_passt_oder_ist_optional(self):
+        self.b.frage_dazu("claude", self.id, {"fragen": ["Weiter?"]})
+        stand = self.b.lesen("claude", self.id)["stand"]
+        x = self.b.erledigt("claude", self.id, {"stand": stand, "antworten": ["Ja"]})
+        self.assertEqual(x["fragen"][-1]["antwort"]["text"], "Ja")
+        self.b.frage_dazu("claude", self.id, {"fragen": ["Fertig?"]})
+        x = self.b.erledigt("claude", self.id, {})
+        self.assertEqual(x["fragen"][-1]["antwort"]["text"], "Im Chat beantwortet")
 
     def test_angehaengte_frage_macht_den_bericht_wieder_offen(self):
         self.b.erledigt("claude", self.id, {})

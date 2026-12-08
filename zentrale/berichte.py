@@ -11,6 +11,7 @@ Gespeichert in DATEN/berichte.json: {"berichte": [{id, nr, titel, kurz, text, vo
   fragen: [{id, text, vorschlaege, antwort, zeit (nur angehängte Fragen)}], verlauf: [{id, von, text, zeit, frage, abgeholt}]}]}
 Jeder Bericht hat eine fortlaufende Nummer „nr“. Überall, wo eine id erwartet wird, geht auch die Nummer.
 """
+import hashlib
 import json
 import re
 import secrets
@@ -201,6 +202,16 @@ def nachricht(von, bid, b):
     return x
 
 
+class StandGeaendert(ValueError):
+    """Der Bericht hat sich seit dem Lesen geändert."""
+
+
+def _stand(x):
+    zustand = (x["id"], [(f["id"], bool(f.get("antwort"))) for f in x["fragen"]],
+               len(x["verlauf"]), x.get("erledigt"))
+    return hashlib.sha256(json.dumps(zustand).encode("utf-8")).hexdigest()[:12]
+
+
 def erledigt(von, bid, b):
     """Offene Fragen schließen, wenn der Besitzer sie woanders beantwortet hat (z. B. direkt im Chat mit dem Agenten).
     b: {"antworten": [Antwort je offene Frage, der Reihe nach], "notiz": „Im Chat beantwortet“}."""
@@ -209,6 +220,8 @@ def erledigt(von, bid, b):
         x = _finden(d, bid)
         if von not in (B, x["von"]):
             raise PermissionError("Schließen dürfen nur der Besitzer und der Agent, der den Bericht angelegt hat.")
+        if "stand" in b and b["stand"] != _stand(x):
+            raise StandGeaendert("Der Bericht hat sich seit dem Lesen geändert. Erst neu lesen.")
         if x.get("erledigt"):
             return x
         notiz = _text(b.get("notiz"), 300) or "Im Chat beantwortet"
@@ -299,4 +312,4 @@ def lesen(von, bid, abholen=False):
         if abholen and von == x["von"] and any(m["von"] == B and not m.get("abgeholt") for m in x["verlauf"]):
             _abgeholt_alle(x, int(time.time()))
             _schreiben(d)
-    return x
+        return {**x, "stand": _stand(x)}
