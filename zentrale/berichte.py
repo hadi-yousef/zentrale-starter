@@ -44,7 +44,7 @@ def _schreiben(d):
 def _text(v, n, pflicht=False, *, feld=None):
     t = str(v or "").replace("\r\n", "\n").strip()
     if feld and len(t) > n:
-        raise ValueError(f"{feld} hat {len(t)} Zeichen, erlaubt sind höchstens {n}. Bitte die Frage aufteilen.")
+        raise ValueError(f"{feld} hat {len(t)} Zeichen, erlaubt sind höchstens {n}. Bitte kürzer fassen oder auf mehrere Fragen aufteilen.")
     if pflicht and not t:
         raise ValueError("Text fehlt")
     return t[:n]
