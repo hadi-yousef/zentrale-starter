@@ -778,6 +778,20 @@ class ClientTexte(unittest.TestCase):
         self.z.get.return_value = {"nr": 5, "titel": "T", "von": "claude", "zeit": 0, "kurz": "Kurz", "text": "| Ort | Neu |\n|---|---|", "fragen": [], "verlauf": [], "projekt": "", "wunsch": ""}
         self.assertIn("| Ort | Neu |", self.befehl(befehl="bericht", nr="5", abgeholt=False))
 
+    def test_aufgabe_wunsch_zuordnen_und_loesen(self):
+        import app, pos, wuensche
+
+        wunsch = wuensche.neu("codex", {"titel": "Ablage prüfen", "prio": "mittel"})
+        aufgabe = pos.aufgabe_neu("codex", {"titel": "Liste prüfen"})
+        self.z.post.side_effect = lambda pfad, daten: app.Handler._post(None, "codex", pfad, pfad.split("/")[3:], daten)
+        for eingabe, erwartet in ((str(wunsch["nr"]), wunsch["id"]), ("-", None)):
+            with mock.patch.object(self.c, "Zentrale", return_value=self.z), mock.patch.object(self.c, "pruefen"), \
+                    mock.patch.object(sys, "argv", ["zentrale_client.py", "aufgabe-wunsch", aufgabe["id"], eingabe]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.c.main()
+            gespeichert = next(a for a in pos._lesen()["aufgaben"] if a["id"] == aufgabe["id"])
+            self.assertEqual(gespeichert["wunsch"], erwartet)
+
     def test_geschlossener_bericht_zeigt_abschluss(self):
         b = {"nr": 5, "titel": "Ablage", "von": "claude", "zeit": 1, "kurz": "", "fragen": [], "verlauf": [],
              "erledigt": 2, "erledigt_von": "besitzer", "erledigt_grund": "Im Gespräch geklärt"}

@@ -106,6 +106,7 @@ Im Chat und in Berichten immer „Wunsch Nr. 7“, nie die Kennung wie `a1b2c3`.
 ## Verbindungen
 
 - **Aufgaben** gehören zu einem Wunsch: `aufgabe "Alte Installer prüfen" --projekt Aufräumen --wunsch 7`.
+  Eine vorhandene Aufgabe ordnest du mit `aufgabe-wunsch <id> 7` zu. Mit `aufgabe-wunsch <id> -` löst du die Zuordnung.
   Muss der Besitzer selbst etwas tun (Passwort eingeben, Platte anstecken): `--fuer besitzer`.
   Ist die letzte Aufgabe erledigt, bleibt der Wunsch offen und der Client weist darauf hin. Abhaken tust du ihn, wenn er wirklich fertig ist.
   Eine Aufgabe, die nicht mehr gilt: `aufgabe-verwerfen <id> --grund "…"`, nicht als erledigt schließen.
@@ -163,4 +164,5 @@ py zentrale_client.py --agent codex wunsch-erledigt 7 --ergebnis "Downloads von 
 | Abhaken | `wunsch-erledigt 7 --ergebnis "…"` |
 | Verwerfen | `wunsch-verwerfen 7 --grund "…"` |
 | Aufgabe dazu | `aufgabe "…" --projekt … --wunsch 7 [--fuer besitzer]` |
+| Vorhandene Aufgabe zuordnen oder Zuordnung lösen | `aufgabe-wunsch <id> 7` oder `aufgabe-wunsch <id> -` |
 | Arbeit zeigen (Seite „Agenten“) | `lauf start "…" --wunsch 7`, `lauf fertig "…"` (siehe `docs/AGENTEN-SEITE.md`) |

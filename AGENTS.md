@@ -312,7 +312,7 @@ Erst wenn der Besitzer es will, je mit eigener Freigabe:
 | Im Chat beantwortet | `bericht-erledigt 4 --antwort "Ja"` |
 | Noch eine Frage im selben Bericht | `bericht-frage 4 --frage "…" --vorschlaege "Ja\|Nein"` (der Bericht ist wieder offen; eine bloße `bericht-antwort` kann der Besitzer nicht antippen) |
 | Bericht einem anderen Projekt zuordnen | `bericht-projekt 4 "Website"` |
-| Projekte und Aufgaben | `projekte`, `projekt-neu`, `projekt-schritt`, `aufgabe`, `aufgabe-erledigt`, `aufgabe-projekt <id> "Website"`, `aufgabe-verwerfen <id> --grund "…"` (nicht erledigt, z. B. aus einem Test) |
+| Projekte und Aufgaben | `projekte`, `projekt-neu`, `projekt-schritt`, `aufgabe`, `aufgabe-erledigt`, `aufgabe-projekt <id> "Website"`, `aufgabe-wunsch <id> <wunsch>` (mit `-` lösen), `aufgabe-verwerfen <id> --grund "…"` (nicht erledigt, z. B. aus einem Test) |
 | Pinwand eines Projekts | `pin "Titel" --projekt Website --gruppe … [--marke fehlt] [--text …]`, `pins --projekt Website`, `pin-aendern <id> …`, `pin-weg <id>`, `pin-zurueck <id>`, `pin-import datei.json --projekt Website` |
 | Notizen | `notizen`, `notiz-suche`, `notiz-zeigen`, `notiz-ergaenzen`, `notiz-neu` (siehe unten) |
 | Papierkorb ansehen | `papierkorb` (zurücklegen: `aufraeumen\rueckgaengig.py <Schritt>`) |

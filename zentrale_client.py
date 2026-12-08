@@ -722,6 +722,10 @@ def ausfuehren(z, a):
     elif a.befehl == "aufgabe-projekt":
         x = z.post(f"/api/pos/aufgaben/{q(a.id)}", {"projekt": a.projekt})
         print(f"„{x['titel']}“: {'Projekt geändert' if a.projekt else 'ohne Projekt'}.")
+    elif a.befehl == "aufgabe-wunsch":
+        wunsch = "" if a.wunsch == "-" else a.wunsch
+        x = z.post(f"/api/pos/aufgaben/{q(a.id)}", {"wunsch": wunsch})
+        print(f"„{x['titel']}“: {'Wunsch zugeordnet' if x.get('wunsch') else 'ohne Wunsch'}.")
     elif a.befehl == "aufgabe-verwerfen":
         x = z.post(f"/api/pos/aufgaben/{q(a.id)}", {"entfernen": True, "grund": a.grund})
         print(f"„{x['titel']}“ verworfen (zählt nicht als erledigt).")
@@ -1060,6 +1064,7 @@ def main():
     p.add_argument("--fuer", help="besitzer oder ein Agent (Standard: du selbst)"); p.add_argument("--wunsch"); p.add_argument("--notiz")
     p = P("aufgabe-erledigt", "Aufgabe abhaken"); p.add_argument("id"); p.add_argument("--zurueck", action="store_true", help="wieder öffnen")
     p = P("aufgabe-projekt", "Aufgabe einem anderen Projekt zuordnen"); p.add_argument("id"); p.add_argument("projekt", help="Name; leer (\"\") für ohne Projekt")
+    p = P("aufgabe-wunsch", "Aufgabe einem Wunsch zuordnen"); p.add_argument("id"); p.add_argument("wunsch", help="Wunsch-Nummer oder Kennung, - löst die Zuordnung")
     p = P("aufgabe-verwerfen", "Aufgabe verwerfen (nicht erledigt, z. B. aus einem Test)"); p.add_argument("id"); p.add_argument("--grund", required=True)
 
     p = P("berichte", "Berichte zeigen"); p.add_argument("--anzahl", type=int, default=20)
