@@ -360,11 +360,15 @@ def suchen(orte, tage, prozesse, meldungen=None):
                         (d == "daten" and da(p / "start.py")):
                     dirs.remove(d)   # Repos-Innereien, Daten der Zentrale, OneDrive und zu Tiefes nicht durchsuchen
     # Eine Projektdatei kann auf ein anderes Projekt zeigen, das schon durchsucht wurde.
+    # Unter Windows trifft ein Pfad aus der Konfiguration auch in anderer Groß- und Kleinschreibung.
+    # Gemeldet wird der Ordner aber so, wie er auf der Platte steht.
+    echt = {p: p for p in ersatzprojekte}
+    echt.update({p: p for p in projekte})
     for ziel, grund in mcp.items():
         eltern = (ziel, *ziel.parents)
         betroffen = [p for p in eltern if p in projekte] or [p for p in eltern if p in ersatzprojekte]
         for p in betroffen:
-            schutz.setdefault(p, grund)
+            schutz.setdefault(echt[p], grund)
 
     ergebnis = [{"pfad": p, "grund": f"Geschützt ({grund})", "bytes": 0, "skip": True} for p, grund in sorted(schutz.items())]
     for f in F:
